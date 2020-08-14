@@ -46,6 +46,8 @@ Credit: [MIPS Assembly Instruction Formats](https://en.wikibooks.org/wiki/MIPS_A
 | ADDI        | 0      | 1        | 1      | 0          | 0        | 0      |
 | ADDIU       | 0      | 1        | 1      | 0          | 0        | 0      |
 
+**NOTE:** pcSrc = zero & branch
+
 # Modules Development
 ## ALU
 
@@ -244,7 +246,79 @@ The adder module is similar to what was previously practiced. However, instead o
     assign res = a + b;
 ```
 
+## Control Unit
+
+The control unit module can be considered as the "brain" of the MIPS Process in a way. Based off of `Opcode` and `func` from the instruction, it will determine what to set the muxes and what operation the ALU will need to perform to calculate the proper result. In a sense, the control unit can be the trickiest module.
+
+The section below will roughly explain the rational of the control signals behind each encoding
+
+### R-type encoded instruction
+
+R-type encoded instructions have `Opcode` of `000000`. The encoding can be seen from the "ALU" section above. For R-type, we need `regDst = 1` as we want to use `I[25:21], I[20:16], I[15:11]` for `rs, rt, rd` respectively. We also need `regWrite = 1` as the instruction is writing to `rd` at the end. Next, we want `aluSrc = 0` to use the data read from `rt` instead of the sign extended value for ALU operation. We are not writing to data memory nor are we using the data we read from data memory. Therefore, `memWriteEn = 0` and `memToReg = 0`. Lastly, branching is not a R-type instruction, so `branch = 0`.
+
+### I-type encoded instruction
+#### LW
+
+`LW` has `Opcode` of `100011`. For I-type, we need `regDst = 0` as `rt` is the destination register. Since `LW` is loading a word from memory onto register, so `regWrite = 1`. We are using the "address" (sign extended value) as the second operand of the ALU module, thus, `aluSrc = 1`. `LW` does not write to the data memory so `memWriteEn = 0`. However, we do wish to use the value read from data memory, `memToReg = 1`. Lastly, `LW` is not a branching instruction, so `branch = 0`.
+
+Additionally, `aluOp = 000`
+
+#### SW
+
+`SW` has `Opcode` of `101011`. For I-type, we need `regDst = 0` as `rt` is the source register for `SW`. Since `SW` is storing a word into memory from the register, so `regWrite = 0` as it is not writing to a register. However, since it is I-type instruction, `aluSrc = 1` as the second operand of the ALU module needs to be the "address" (sign extended value). `SW` is storing a word into data memory, so `memWriteEn = 1`. Since the instruction is not reading from data memory, `memToReg = 0`. Lastly, `SW` is not a branching instruction so `branch = 0`.
+
+Additionally, `aluOp = 000`
+
+#### BEQ
+
+`BEQ` has `Opcode` of `000100`. For I-type, it needs `regDst = 0`. `BEQ` does not write to registers so `regWrite = 0`. Since `BEQ` will branch when `rs` and `rt` are equal, so `aluSrc = 0`. Since `BEQ` does not write to data memory nor does it read from data memory, `memWriteEn = 0` and `memToReg = 0` respectively. `BEQ` is a branching instruction so `branch = 1`.
+
+Now, the branching instruction will use `aluOp = 001`. This is because it will use subtraction to determine if the values read from the 2 registers are equal or not using the `zero` flag. If `aluData1` and `aluData2` are equal, then `zero = 1` otherwise `zero = 0`. Lastly, to determine whether instruction will branch or not, `pcSrc = zero & branch`.
+
+#### ADDI
+
+`ADDI` has `Opcode` of `001000` while `ADDIU` has `Opcode` of `001001`.
+
+`ADDI` and `ADDIU` are an I-type instruction, so `regDst = 0`. Both are writing to the register so `regWrite = 1`. As previously stated, `ADDI` and `ADDIU` are I-type instruction so it will operate using the provided data (sign extended value), thus `aluSrc = 1`. `ADDI` and `ADDIU` are not writing to data memory nor reading from data memory, so `memWriteEn = 0` and `memToReg = 0` respectively. Lastly, both are not branching instruction so `branch = 0`.
+
+Additionally, `aluOp = 000`
+
 ## Core
 
-## Control Unit
+The core module is essentially just wiring up the datapath by tying the different pieces together and forming the overall MIPS Processor core. In this module, it will essentially pass in all the wires to the necessary modules seen in the diagram above.
+
+```
+    Control Unit
+    Instruction Memory
+    PC - (including instruction fetch modules)
+    Register Files
+    ALU
+    Data Memory
+```
+
+For the core module, it will take in `clk` and `rst` as input while outputting all necessary information for debugging of the processor's correctness. Below is a list of outputs used:
+
+```
+pc
+instr
+regDataOne
+regDataTwo
+writeData
+regFileWriteReg
+aluDataTwo
+aluRes
+zero
+memReadData
+pcSrc
+regDst
+regWrite
+aluSrc
+memToReg
+memWriteEn
+aluOp
+sign_ext_immediate
+sll_sign_ext_immediate
+```
+
+These outputs are taken based off the datapath diagram.
 
