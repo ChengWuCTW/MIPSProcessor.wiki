@@ -61,7 +61,7 @@ For the ALU module, it will be based on the MIPS instruction R-type encoding whi
 
 Using func, we can figure out what arithmetic operation the ALU will need to perform. These are listed in the section above under "Supported Instruction".
 
-Although, it seems like the ALU will need to support 10 types of operation, it actually only need to support 8 types of operation. This is because ADDU and SUBU can be handled by verilog itself, so we can group it with ADD and SUB respectively. Additionally, SLTU technically can also be grouped with SLT, but, we will leave it separated to allow ALU operation to be a power of 2. Like the adder module, we can let verilog handle some of the operation as well to simplify the verilog code we write. The ALU module can be implemented like how we have done the other combinational modules in the verilog practice and use `always @(*)` and `case`.
+Although, it seems like the ALU will need to support 10 types of operation, it actually only need to support 8 types of operation. This is because ADDU and SUBU can be handled by verilog itself, so we can group it with ADD and SUB respectively. Additionally, SLTU technically can also be grouped with SLT, but, we will leave it separated to allow ALU operation to be a power of 2. Like the adder module, we can let verilog handle some of the operation as well to simplify the verilog code we write. The ALU module is a combinational logic module. This means it can be implemented like how we have done the other combinational modules in the verilog practice and use `always @(*)` and `case`.
 
 ```
     input [31:0] a, b;
