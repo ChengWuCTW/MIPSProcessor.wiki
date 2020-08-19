@@ -159,11 +159,88 @@ The comparator module is not a very hard module to write. It will take in input 
 
 The forwarding unit is one of the essential modules for pipeline. The forwarding unit is used when a data hazard occurs. A data hazard can occur when instructions access registers that have yet to be updated. It allows "forwarding" of values from previous instruction onto dependent instructions. 
 
+![](https://github.com/ChengWuCTW/MIPSProcessor/blob/master/images/instruction_forwarding.png)
 
+Image Credit: [UWashington CSE378](https://courses.cs.washington.edu/courses/cse378/09wi/lectures/lec11.pdf)
+
+As seen in the datapath in the section above, the forwarding unit takes in `EX/MEM rd`, `MEM/WB rd`, `ID/EX rs`, `ID/EX rt`, `EX/MEM regWrite`, `MEM/WB regWrite` and outputs `forwardA` and `forwardB`. `forwardA` and `forwardB` are 2 bits output which will be used to select the inputs for the ALU module as seen in the *Pipeline MIPS Processor with hazard + forward unit* section. From the `core` module, the inputs will be `writeRegister_MEM`, `writeRegister_WB`, `rs_EX`, `rt_EX`, `regWrite_MEM`, and `regWrite_WB` respectively.
+
+The condition for the forwarding unit can be found through simple reasoning.
+
+An EX/MEM hazard occur between EX and the previous instruction if:
+* The previous instruction will write to register file
+* The destination is one of the ALU source register in the EX stage
+
+An MEM/WB hazard occur between EX and instruction from 2 cycles ago similarly to the EX/MEM hazard. Thus, the conditions are similar but we need to check that the EX/MEM.rd is not the same as MEM/WB.rd.
+
+For simplicity sake, the conditions are listed below
+
+* `forwardA = 2` when `EX/MEM.regWrite == 1 && EX/MEM.rd == ID/EX.rs`
+* `forwardB = 2` when `EX/MEM.regWrite == 1 && EX/MEM.rd == ID/EX.rt`
+* `forwardA = 1` when `MEM/WB.regWrite == 1 && MEM/WB.rd == ID/EX.rs && EX/MEM.rd != ID/EX.rs && MEM/WB.rd != 0`
+* `forwardB = 1` when `MEM/WB.regWrite == 1 && MEM/WB.rd == ID/EX.rt && EX/MEM.rd != ID/EX.rt && MEM/WB.rd != 0`
+
+```
+    always @(*)
+    begin
+        if((EX_MEM_regWrite == 1'b1) && (EX_MEM_rd == ID_EX_rs) && (EX_MEM_rd != 5'd0))
+        begin
+            forwardA = 2'b10;
+        end
+        else if((MEM_WB_regWrite == 1'b1) && (MEM_WB_rd == ID_EX_rs) && (EX_MEM_rd != ID_EX_rs) && (MEM_WB_rd != 5'd0))
+        begin
+            forwardA = 2'b01;
+        end
+        else
+        begin
+            forwardA = 2'b00;
+        end
+
+        if((EX_MEM_regWrite == 1'b1) && (EX_MEM_rd == ID_EX_rt) && (EX_MEM_rd != 5'd0))
+        begin
+            forwardB = 2'b10;
+        end
+        else if((MEM_WB_regWrite == 1'b1) && (MEM_WB_rd == ID_EX_rt) && (EX_MEM_rd != ID_EX_rt) && (MEM_WB_rd != 5'd0))
+        begin
+            forwardB = 2'b01;
+        end
+        else
+        begin
+            forwardB = 2'b00;
+        end
+    end
+```
 
 ## Hazard Unit (Stall Unit)
 
 The hazard unit is one of the essential modules for pipeline. This unit is also called the **stall unit**. It is often used in conjunction with the forwarding unit. This unit essentially indicate whether the processor needs to stall out subsequent instruction as data cannot be forwarded since it will not be available early enough.
 
+![](https://github.com/ChengWuCTW/MIPSProcessor/blob/master/images/instruction_stalling.png)
+
+Image Credit: [UWashington CSE378](https://courses.cs.washington.edu/courses/cse378/09wi/lectures/lec12.pdf)
+
+As seen in the image above, when the `LW` instruction occurs and a subsequent access data from the `LW` instruction. It must **stall** an extra cycle with forwarding such that the data will be available to be used. If no forwarding is used, then a stall of 2 cycles will be required.
+
+The condition for stalling is quite similar to that of forwarding for data hazard.
+
+For simplicity sake, the condition are listed below:
+* `lwstall = 1` when `EX.memToReg == 1 && ((ID.rs == EX.rt) || (ID.rt == EX.rt))`
+    * The reason for using `memToReg` instead of `memWriteEn` is because `memToReg` is a more clear indication for memory read as `memToReg = 1`
+      will make the WBMux select the data read from data memory
+* `branchStall = 1` when `Opcode == BEQ && (EX.regWrite && (EX.writeRegister == ID.rs || EX.writeRegister == ID.rt) || MEM.memToReg && (MEM.writeRegister == ID.rs || MEM.writeRegister == ID.rt))`
+
+```
+    always @(*)
+    begin
+        lwStall = ((rs_ID == rt_EX) || (rt_ID == rt_EX)) && memToReg_EX;
+
+        bStall = (instr_ID[31:26] == 6'b000100) & (regWrite_EX & (writeReg_EX == rs_ID | writeReg_EX == rt_ID) | memToReg_MEM & (writeReg_MEM == rs_ID | writeReg_MEM == rt_ID));
+
+        IF_ID_stall = lwStall || bStall;
+        ID_EX_stall = lwStall || bStall;
+    end
+```
+
 ## Core
- 
+
+The core module is heavily modified from the single cycle's core module. However, the reason for the heavy modification is due to the complex wiring of the datapath seen in the section above.
