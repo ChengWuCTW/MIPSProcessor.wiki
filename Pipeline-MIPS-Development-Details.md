@@ -38,6 +38,20 @@ Credit: [MIPS Assembly Instruction Formats](https://en.wikibooks.org/wiki/MIPS_A
 
 Most modules used in this pipeline version are transferred from the single-cycle version. The following section will document only any new modules or modified modules.
 
+## Control Unit
+
+The control unit was not changed all that much from the single cycle implementation. The modification being outputting `controlSignalBits` as an 8 bits binary and `pcSrc` is decided with the `equalFlag` from the equal comparator rather than using `zero` from ALU.
+
+From the hazard unit, it will output a stall signal, `ID_stall`, indicating whether to output new control signal or not. If the mux selects to pass on the control signals, the `controlSignalBits` will be reverse concatenated into the individual control bits.
+* `regDst`
+* `regWrite`
+* `aluSrc`
+* `memWriteEn`
+* `memToReg`
+* `aluOp`
+
+The `equalFlag` is decided with the output from comparing the two 3:1 forward mux as seen in the image from *Pipeline MIPS Processor with hazard + forward unit*. From the forwarding unit, we route the two 3:1 mux outputs to the equal comparator and set the `equalFlag` accordingly. This `equalFlag` is then *AND* with *branch* to determine if branching is to be taken.
+
 ## Register
 
 The implementation of the register module is pretty much the same as the original implementation. However, as seen in the datapath above, the pc register must take in an extra `stall` signal from the hazard unit. Therefore, the condition for the module becomes
@@ -243,4 +257,4 @@ For simplicity sake, the condition are listed below:
 
 ## Core
 
-The core module is heavily modified from the single cycle's core module. However, the reason for the heavy modification is due to the complex wiring of the datapath seen in the section above.
+The core module is heavily modified from the single cycle's core module. However, the reason for the heavy modification is due to the complex wiring of the datapath seen in the section above. Similar to the single cycle's core module, it will take in `clk` and `rst` as input and can be changed to output any necessary wires as output. All the internal wires and modules are tied together using the images seen in sections above (excluding flush). Therefore, for simplicity sake, the exact output signals will not be listed out like it was done in the single cycle wiki.
