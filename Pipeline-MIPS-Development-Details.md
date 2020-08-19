@@ -4,7 +4,7 @@
 
 **NOTE:** "flush" signal was not used in this version of pipeline.
 
-Image Credit: [HackMD](https://programmersought.com/article/87204376573/)
+Image Credit: [HackMD](https://hackmd.io/@8bFA57f7SRG-K7AAT8s62g/ryv1NT3S#%E7%AC%AC18%EF%BD%9E21%E8%AC%9B-Pipelining-75)
 
 # Pipeline MIPS Processor with hazard + forward unit
 
